@@ -36,6 +36,6 @@ Any device running a version older than `min_version` will see a blocking update
 
 ### Release checklist
 
-1. Tag and push: `git tag v1.2.3 && git push origin v1.2.3`
+1. Merge the release PR that the `Create release PR` action opened. `tag-release.yml` tags the release.
 2. CI builds the APK and creates a GitHub Release
 3. If the release fixes a critical issue, update `update.json` with the new `min_version`

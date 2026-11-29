@@ -171,7 +171,9 @@ echo "Branch:          $BRANCH"
 
 # --- Find previous release tag ---
 
-PREV_TAG="$(git -C "$REPO_ROOT" tag --sort=-v:refname | grep '^v' | grep -v '\-rc\.' | head -1 || true)"
+# The previous stable release. Prerelease tags such as -rc.1 and -beta.1 sort above their
+# stable tag and are not ancestors of it, so a range from one repeats shipped commits.
+PREV_TAG="$(git -C "$REPO_ROOT" tag --sort=-v:refname | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' | head -1 || true)"
 if [[ -n "$PREV_TAG" ]]; then
   echo "Previous tag: $PREV_TAG"
 else
