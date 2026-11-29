@@ -50,6 +50,8 @@ release_sh="$tmp_repo/scripts/release.sh"
 git -C "$tmp_repo" init -q
 git -C "$tmp_repo" config user.name "Test"
 git -C "$tmp_repo" config user.email "test@example.invalid"
+# A global tag.gpgSign would make every `git tag` below ask for a message and a key.
+git -C "$tmp_repo" config tag.gpgSign false
 
 mkdir -p "$tmp_repo/app"
 cat > "$tmp_repo/app/build.gradle.kts" <<'GRADLE'
@@ -289,5 +291,17 @@ android {
     }
 }
 GRADLE
+
+# --- Test 12: Previous tag skips prerelease tags ---
+
+git -C "$tmp_repo" tag v1.3.0
+git -C "$tmp_repo" commit -q --allow-empty -m "fix: change after 1.3.0"
+git -C "$tmp_repo" tag v1.4.0-beta.1
+git -C "$tmp_repo" tag v1.4.0-rc.1
+
+output="$(cd "$tmp_repo" && bash "$release_sh" --prepare --version 1.4.0 2>&1 || true)"
+assert_contains "$output" "Previous tag: v1.3.0" "previous tag is the last stable release"
+
+git -C "$tmp_repo" tag -d v1.3.0 v1.4.0-beta.1 v1.4.0-rc.1 >/dev/null
 
 echo "Release script tests passed."

@@ -101,4 +101,4 @@ When a merge or push fails, ALWAYS check CI status (`gh pr checks`) and read the
 
 ## Releasing
 
-Release with the `release` skill. Always create releases by pushing a version tag. Never use `gh release create`.
+Release with the `release` skill. Merging the release PR tags the release. Never push a tag by hand or use `gh release create`.

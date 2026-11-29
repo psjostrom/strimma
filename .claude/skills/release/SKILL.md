@@ -1,113 +1,89 @@
 ---
 name: release
-description: Prepare and tag a Strimma release -- checks commit history, determines version bump, updates versionName in app/build.gradle.kts, creates release branch and PR
-disable-model-invocation: true
+description: Prepare a Strimma release when the user asks for one. Checks the docs and runs the end-to-end checks that the merged PRs left undone, starts the Create release PR action, then writes the release notes and the Test plan. Use when asked to make, cut or prepare a release or a release candidate.
 ---
 
 # Strimma Release
 
-Prepare a release for the Strimma Android app. This is a mechanical process -- follow every step.
+The `Create release PR` action (`.github/workflows/create-release-pr.yml`) bumps `versionName`, creates a verified commit on `release/X.Y.Z` from `main` and opens a PR titled `chore(release): bump versionName to X.Y.Z`. When that PR merges, `tag-release.yml` tags `vX.Y.Z` and starts `release.yml`, which builds the signed APK and creates the GitHub Release.
 
-## Context
-
-- Strimma is an Android CGM companion app (Kotlin, Jetpack Compose)
-- Version lives in `app/build.gradle.kts` as `versionName` (line ~41)
-- CI builds a signed APK and creates a GitHub Release when a `v*` tag is pushed
-- Branch protection requires PRs to merge into `main`
+The action cannot choose the version, write release notes for users or test the release. This skill does those parts and starts the action.
 
 ## Hard Rules
 
-- **NEVER bump versionCode.** Strimma is not on Google Play. Only bump `versionName`.
-- **NEVER use `gh release create`.** CI does this automatically when a version tag is pushed (`.github/workflows/release.yml`).
-- **NEVER assume the latest commit is all that changed.** Always check the full commit log since the last tag.
+- **Never merge the release PR.** The user merges it.
+- **Never push a tag or run `gh release create`.** Merging the release PR tags the release, and `release.yml` creates the GitHub Release.
+- **Never edit `versionName` or `versionCode` by hand.** The action owns the version bump. Strimma is not on Google Play, so `versionCode` never changes.
+- **Never create the release branch or PR by hand.** `tag-release.yml` tags only a PR from `release/X.Y.Z` whose title the action wrote.
+- **Read every commit since the last stable release**, not only the latest one.
 
-## Process
-
-### 1. Determine what changed
-
-```bash
-LAST_TAG=$(git tag --sort=-v:refname | grep '^v' | grep -v '\-rc\.' | head -1)
-echo "Last release: $LAST_TAG"
-git log ${LAST_TAG}..main --oneline
-```
-
-Read every commit. Categorize each as:
-- **Feature** -- new user-facing capability
-- **Fix** -- bug fix
-- **Improvement** -- enhancement to existing feature
-- **Internal** -- refactor, test, CI, docs
-
-### 2. Determine version bump
-
-Based on ALL commits (not just the latest):
-- **Major** (1.0.0): Breaking changes, fundamental redesign
-- **Minor** (0.X.0): New features or significant enhancements present
-- **Patch** (0.0.X): Bug fixes only, zero new features
-
-A single bug fix on top of multiple features is a **minor** bump, not a patch.
-
-Present the categorized commits and proposed version. Wait for approval before proceeding.
-
-### 3. Check docs staleness
-
-Check docs for staleness against the release changes:
+## 1. Find what changed
 
 ```bash
-git diff --name-only ${LAST_TAG}..main -- docs/
+git fetch origin --tags --force
+LAST_STABLE=$(git tag --sort=-v:refname | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' | head -1)
+echo "Last stable release: $LAST_STABLE"
+git log --oneline "${LAST_STABLE}..origin/main"
 ```
 
-For every user-visible change in the release, grep `docs/` for references to the changed feature or behavior. Update affected docs, and retake every screenshot that no longer matches the app.
+`--force` lets the fetch move the rolling `nightly` tag, which `nightly.yml` replaces every night. The range starts at the last stable tag, so a release candidate covers everything since the previous stable release. The `(#N)` at the end of each squash commit title names its PR.
 
-### 4. Run what the merged PRs left untested
+Read every commit and sort it into one of these categories:
 
-Every PR is tested end to end before it merges, so this step usually runs nothing. Read the Test plan of every PR merged since `${LAST_TAG}`. A PR needs a run here when its Test plan has an unchecked item. A PR also needs a run when it changes behaviour and has no checked end-to-end item. Run those checks on an emulator against `main`, with the `emulator-e2e` skill.
+- **Feature:** a new user-facing capability
+- **Fix:** a bug fix
+- **Improvement:** an enhancement to an existing feature
+- **Internal:** a refactor, test, CI or docs change
 
-The release PR's Test plan lists only the checks this step ran, each as `[x]` with what was driven and what it showed. A check that an emulator cannot run stays `[ ]` and names what blocks it, such as a real third-party CGM app. When nothing needed a run, the Test plan lists no checks from this step.
+## 2. Choose the version
 
-### 5. Update versionName
+If the user named a version, use it. Otherwise base the bump on all the commits:
 
-Edit `app/build.gradle.kts` line ~41:
-- Change `versionName = "X.Y.Z"` to the new version (no `v` prefix)
-- Do NOT touch `versionCode` (line ~40)
+- **Major** (X.0.0): breaking changes or a fundamental redesign
+- **Minor** (x.Y.0): new features or significant enhancements
+- **Patch** (x.y.Z): bug fixes only
 
-### 6. Create release branch and PR
+A single bug fix on top of several features is a minor bump. A release candidate is the target version plus `-rc.N`, where N is one higher than the newest RC tag of that version.
+
+Show the sorted commits and the proposed version. Wait for the user's approval before you go on.
+
+## 3. Check the docs
+
+The action branches from `main`, so every fix must be on `main` before step 5. Every PR updates its own docs, so this step usually changes nothing.
+
+For every user-visible change in the release, grep `docs/` for the changed feature or behaviour. A page or screenshot that no longer matches the app gets fixed in a separate PR against `main`. Ask the user to merge that PR before you go on.
+
+## 4. Run what the merged PRs left untested
+
+Every PR is tested end to end before it merges, so this step usually runs nothing. Read the Test plan of every PR merged since `$LAST_STABLE`. A PR needs a run here when its Test plan has an unchecked item. A PR also needs a run when it changes behaviour and has no checked end-to-end item. Run those checks on an emulator against `main`, with the `emulator-e2e` skill.
+
+## 5. Start the action
 
 ```bash
-git checkout -b release/X.Y.Z
-git add app/build.gradle.kts
+OUT=$(gh workflow run create-release-pr.yml --ref main -f version=X.Y.Z 2>&1)
+echo "$OUT"
+RUN_ID=$(printf '%s' "$OUT" | grep -oE 'runs/[0-9]+' | head -1 | cut -d/ -f2)
+gh run watch "$RUN_ID" --exit-status
+gh pr list --head release/X.Y.Z --state open --json number,url
 ```
 
-Commit and push. Create a PR with two distinct sections:
+`gh workflow run` prints the URL of the new run. If the output has no run URL, find the run with `gh run list --workflow create-release-pr.yml --event workflow_dispatch --json databaseId,createdAt` and take the first run created after the dispatch. Never watch an older run.
 
-1. Inside a ` ```markdown ` fenced block: release notes only, for end users. CI extracts this block as the GitHub Release body. Without the block, CI falls back to notes generated from PR titles.
-2. Outside the fence: testing plan and release checklist. Checkboxes inside the fence render as code and cannot be ticked.
+If the run fails, read `gh run view "$RUN_ID" --log-failed` and report the failure to the user.
 
-For a prerelease (`-rc.*` or `-beta.*`), CI prepends `**Test plan & verification:** [#PR](url)` to the release notes. Do not add that line yourself.
+Run the action again only before you edit the PR body. A second run force-updates the branch and overwrites the body.
 
-Example:
+## 6. Write the PR body
 
-````markdown
-```markdown
-## vX.Y.Z
+The action fills the release notes with sorted commit titles and leaves the Test plan empty. Rewrite the body with `gh pr edit <number> --body-file <file>`. The body has two sections:
 
-### Added
-- User-facing release note.
-```
+1. **Release notes**, inside a ` ```markdown ` fenced block, for end users. `release.yml` extracts this block as the GitHub Release body. Keep the heading that the action wrote, and replace its entries with entries from the step 1 list. Put each Feature under `### Added`, each Fix under `### Fixed` and each Improvement under `### Changed`. Leave out Internal commits. Each entry says what changed for the user and ends with its PR number. Never put a line that is only ` ``` ` inside the notes, because `release.yml` stops extracting at the first such line.
+2. **Test plan**, outside the fence, so its checkboxes can be ticked. List each check that step 4 ran as `[x]`, with what was driven and what it showed. A check that an emulator cannot run stays `[ ]` and names what blocks it, such as a real third-party CGM app. When step 4 ran nothing, write one sentence saying that every PR in the release was checked end to end before it merged.
 
-## Testing
+For a prerelease (`-rc.*` or `-beta.*`), `release.yml` prepends `**Test plan & verification:** [#PR](url)` to the release notes. Do not add that line yourself.
 
-- [ ] CI passes
-- [ ] Merge PR
-- [ ] Tag from main: `git tag -a vX.Y.Z -m "vX.Y.Z" && git push origin vX.Y.Z`
-````
+## 7. Hand over
 
-### 7. After merge
+Give the user the PR link and the Test plan items that are still open. Say that CI must pass, and that merging the PR tags the release and builds the APK.
 
-Remind the user to tag from main:
-```bash
-git checkout main && git pull
-git tag -a vX.Y.Z -m "vX.Y.Z"
-git push origin vX.Y.Z
-```
-
-CI will build the signed APK and create the GitHub Release from the fenced release notes.
+If the release fixes a critical issue, ask the user whether to raise `min_version` in `update.json`. `docs/guide/auto-update.md` describes that file.
