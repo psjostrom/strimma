@@ -1,8 +1,11 @@
 package com.psjostrom.strimma.receiver
 
+import android.app.ForegroundServiceStartNotAllowedException
 import android.content.BroadcastReceiver
+import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import com.psjostrom.strimma.data.GlucoseReading
 
 /**
@@ -15,7 +18,15 @@ import com.psjostrom.strimma.data.GlucoseReading
  * Ignores broadcasts from Strimma itself (SensorId = "Strimma") to prevent loops
  * when BG broadcast (send) is also enabled.
  *
- * Must be registered dynamically from StrimmaService with RECEIVER_EXPORTED.
+ * Registered two ways while Data Source is xDrip Broadcast:
+ * - At runtime, from StrimmaService with RECEIVER_EXPORTED. Since Android 8 this is the only
+ *   way to receive broadcasts that don't name a package, such as xDrip+'s default.
+ * - In the manifest, disabled by default and enabled by [setManifestReceiverEnabled]. Apps
+ *   such as Juggluco list xDrip receivers with `PackageManager.queryBroadcastReceivers`,
+ *   which only sees manifest receivers, and then send to each chosen package.
+ *
+ * A broadcast addressed to Strimma reaches both. [com.psjostrom.strimma.service.ReadingPipeline]
+ * drops the second copy as a duplicate.
  */
 class XdripBroadcastReceiver : BroadcastReceiver() {
 
@@ -30,6 +41,23 @@ class XdripBroadcastReceiver : BroadcastReceiver() {
          * because xDrip-style broadcasts originate from sensor-agnostic middleware.
          */
         const val SOURCE_TAG = "xdrip-broadcast"
+
+        /**
+         * Turns the manifest-declared receiver on or off, so Strimma only shows up in other
+         * apps' xDrip receiver lists, and can only be woken by them, in xDrip Broadcast mode.
+         */
+        fun setManifestReceiverEnabled(context: Context, enabled: Boolean) {
+            val state = if (enabled) {
+                PackageManager.COMPONENT_ENABLED_STATE_ENABLED
+            } else {
+                PackageManager.COMPONENT_ENABLED_STATE_DISABLED
+            }
+            context.packageManager.setComponentEnabledSetting(
+                ComponentName(context, XdripBroadcastReceiver::class.java),
+                state,
+                PackageManager.DONT_KILL_APP,
+            )
+        }
     }
 
     override fun onReceive(context: Context, intent: Intent) {
@@ -58,6 +86,13 @@ class XdripBroadcastReceiver : BroadcastReceiver() {
             putExtra(GlucoseNotificationListener.EXTRA_TIMESTAMP, timestamp)
             putExtra(GlucoseNotificationListener.EXTRA_SOURCE, SOURCE_TAG)
         }
-        context.startForegroundService(serviceIntent)
+        // The manifest receiver can run while StrimmaService is stopped. Android 12+ refuses
+        // to start a foreground service from the background unless the app is exempt (for
+        // example, when battery optimisation is off for Strimma).
+        try {
+            context.startForegroundService(serviceIntent)
+        } catch (e: ForegroundServiceStartNotAllowedException) {
+            DebugLog.log(message = "xDrip broadcast: service not running, reading dropped (${e.message})")
+        }
     }
 }

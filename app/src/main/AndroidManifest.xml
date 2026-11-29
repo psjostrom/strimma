@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
 
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
@@ -114,6 +115,23 @@
             android:exported="true">
             <intent-filter>
                 <action android:name="android.intent.action.BOOT_COMPLETED" />
+            </intent-filter>
+        </receiver>
+
+        <!-- Declared so apps that look up xDrip receivers (Juggluco) can find Strimma
+             and send to it by package. Disabled here; StrimmaService enables it only
+             while Data Source is xDrip Broadcast. StrimmaService also registers a runtime
+             receiver, for senders that broadcast without naming a package.
+             No permission: xDrip-format senders don't hold one, as with the runtime
+             receiver (RECEIVER_EXPORTED). Strimma's own broadcasts are ignored and readings
+             are validated in onReceive and ReadingPipeline. -->
+        <receiver
+            android:name=".receiver.XdripBroadcastReceiver"
+            android:enabled="false"
+            android:exported="true"
+            tools:ignore="ExportedReceiver">
+            <intent-filter>
+                <action android:name="com.eveningoutpost.dexdrip.BgEstimate" />
             </intent-filter>
         </receiver>
 

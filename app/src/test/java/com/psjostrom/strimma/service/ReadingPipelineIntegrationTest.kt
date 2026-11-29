@@ -8,6 +8,8 @@ import com.psjostrom.strimma.data.DirectionComputer
 import com.psjostrom.strimma.data.GlucoseReading
 import com.psjostrom.strimma.data.ReadingDao
 import com.psjostrom.strimma.data.StrimmaDatabase
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.*
@@ -236,6 +238,21 @@ class ReadingPipelineIntegrationTest {
             env.pipeline.processReading(108.0, baseTs)
             val result = env.pipeline.processReading(108.0, baseTs)
             assertNull(result)
+            assertEquals(1, env.dao.since(0).size)
+        }
+    }
+
+    @Test
+    fun `xdrip-broadcast - same reading from both receivers at once is stored once`() = runTest {
+        // A broadcast addressed to Strimma reaches the manifest receiver and the runtime
+        // receiver, so the same reading can enter the pipeline twice at the same moment.
+        withPipeline { env ->
+            val results = listOf(
+                async { env.pipeline.processReading(108.0, baseTs, source = xdrip) },
+                async { env.pipeline.processReading(108.0, baseTs, source = xdrip) },
+            ).awaitAll()
+
+            assertEquals(1, results.count { it != null })
             assertEquals(1, env.dao.since(0).size)
         }
     }

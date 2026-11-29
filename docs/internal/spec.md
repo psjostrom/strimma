@@ -134,6 +134,8 @@ Instead, Strimma receives glucose data via broadcast intents that CamAPS FX send
 
 **The receiver MUST be registered dynamically at runtime, NOT statically in the manifest.**
 
+> **Note (2026-11-28):** The xDrip Broadcast data source (`XdripBroadcastReceiver`) keeps this runtime receiver and also declares the receiver in the manifest. Broadcasts that don't name a package, such as xDrip+'s default, still only reach the runtime receiver. Apps such as Juggluco find receivers with `PackageManager.queryBroadcastReceivers`, which only lists manifest receivers, and then send to each chosen package; a broadcast addressed to a package does reach manifest receivers. The manifest receiver is disabled by default, and StrimmaService enables it only while Data Source is xDrip Broadcast. A broadcast addressed to Strimma reaches both receivers, and `ReadingPipeline` drops the second copy as a duplicate.
+
 CamAPS FX sends implicit broadcasts (action-based, not targeting Strimma by package name). On Android 8+ (API 26) with `targetSdk 36`, implicit broadcasts are NOT delivered to manifest-registered receivers. The receiver must be registered programmatically from the foreground service:
 
 ```kotlin
