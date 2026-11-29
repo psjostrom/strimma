@@ -67,7 +67,7 @@ git fetch origin
 git log --oneline "${REVIEWED}..origin/main"
 ```
 
-If that lists commits, such as a docs PR from step 3, sort them as in step 1 and run steps 3 and 4 for them. Then set `REVIEWED=$(git rev-parse origin/main)`.
+If that lists commits, such as a docs PR from step 3, set `REVIEWED=$(git rev-parse origin/main)` first. Sort the new commits as in step 1. If they change the version choice, propose the new version and wait for the user's approval. Then run steps 3 and 4 for the new commits, on a build of the new `REVIEWED`.
 
 Dispatch the action and take the run ID from the URL that `gh workflow run` prints:
 
@@ -85,7 +85,7 @@ gh pr list --head release/X.Y.Z --state open --json number,url
 gh api repos/psjostrom/strimma/commits/release/X.Y.Z --jq '.parents[0].sha'
 ```
 
-The last command prints the commit of `main` that the action branched from. If it differs from `REVIEWED`, a PR merged during the dispatch. Sort the new commits and run steps 3 and 4 for them before step 6.
+The last command prints the commit of `main` that the action branched from. If it differs from `REVIEWED`, a PR merged while the action ran, and the version bump may rest on an older `app/build.gradle.kts`. Handle the new commits as described above, then run the action again. The second run replaces the branch and updates the PR.
 
 If the run fails, read `gh run view "$RUN_ID" --log-failed` and report the failure to the user.
 
