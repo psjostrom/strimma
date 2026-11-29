@@ -19,6 +19,7 @@ Common issues and how to fix them.
 
 3. **xDrip Broadcast mode:**
     - Check that the source app (xDrip+, Juggluco, AAPS) is configured to broadcast glucose values
+    - Juggluco: Strimma must be ticked in Juggluco's xDrip+ broadcast list. Strimma only appears in that list while its Data Source is xDrip Broadcast — see [xDrip Broadcast Mode](data-sources/xdrip-broadcast.md)
     - Check the debug log for broadcast messages
 
 4. **Nightscout Follower mode:**
