@@ -56,7 +56,7 @@ For every user-visible change in the release, grep `docs/` for the changed featu
 
 ## 4. Run what the merged PRs left untested
 
-Every PR is tested end to end before it merges, so this step usually runs nothing. Read the Test plan of every PR merged since `$LAST_STABLE`. A PR needs a run here when its Test plan has an unchecked item. A PR also needs a run when it changes behaviour and has no checked end-to-end item. Run those checks on an emulator against `main`, with the `emulator-e2e` skill.
+Every PR is tested end to end before it merges, so this step usually runs nothing. Read the Test plan of every PR merged since `$LAST_STABLE`. A PR needs a run here when its Test plan has an unchecked item. A PR also needs a run when it changes behaviour and has no checked end-to-end item. Run those checks on an emulator with the `emulator-e2e` skill, on a debug build of `REVIEWED`. Build it from a checkout of that commit, such as `git worktree add --detach ../strimma-release "$REVIEWED"`, so the checks cover the code being released.
 
 ## 5. Start the action
 
@@ -96,7 +96,7 @@ Run the action again only before you edit the PR body. A second run force-update
 The action fills the release notes with sorted commit titles and leaves the Test plan empty. Rewrite the body with `gh pr edit <number> --body-file <file>`. The body has two sections:
 
 1. **Release notes**, inside a ` ```markdown ` fenced block, for end users. `release.yml` extracts this block as the GitHub Release body. Keep the heading that the action wrote, and replace its entries with entries from the step 1 list. Put each Feature under `### Added`, each Fix under `### Fixed` and each Improvement under `### Changed`. Leave out Internal commits. Each entry says what changed for the user and ends with its PR number. Never put a line that is only ` ``` ` inside the notes, because `release.yml` stops extracting at the first such line.
-2. **Test plan**, outside the fence, so its checkboxes can be ticked. List each check that step 4 ran as `[x]`, with what was driven and what it showed. A check that an emulator cannot run stays `[ ]` and names what blocks it, such as a real third-party CGM app. When step 4 ran nothing, write one sentence saying that every PR in the release was checked end to end before it merged.
+2. **Test plan**, outside the fence, so its checkboxes can be ticked. List each check that step 4 ran as `[x]`, with what was driven and what it showed. A check that an emulator cannot run stays `[ ]` and names what blocks it, such as a real third-party CGM app. When step 4 found no PR that needed a run, write one sentence saying that every PR in the release was checked end to end before it merged. Never write that sentence when a check is left `[ ]`.
 
 For a prerelease (`-rc.*` or `-beta.*`), `release.yml` prepends `**Test plan & verification:** [#PR](url)` to the release notes. Do not add that line yourself.
 
