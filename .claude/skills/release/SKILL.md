@@ -24,9 +24,10 @@ git fetch origin --tags --force
 LAST_STABLE=$(git tag --sort=-v:refname | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' | head -1)
 echo "Last stable release: $LAST_STABLE"
 git log --oneline "${LAST_STABLE}..origin/main"
+REVIEWED=$(git rev-parse origin/main)
 ```
 
-`--force` lets the fetch move the rolling `nightly` tag, which `nightly.yml` replaces every night. The range starts at the last stable tag, so a release candidate covers everything since the previous stable release. The `(#N)` at the end of each squash commit title names its PR.
+`--force` lets the fetch move the rolling `nightly` tag, which `nightly.yml` replaces every night. The range starts at the last stable tag, so a release candidate covers everything since the previous stable release. The `(#N)` at the end of each squash commit title names its PR. `REVIEWED` is the commit of `main` that steps 2 to 4 cover.
 
 Read every commit and sort it into one of these categories:
 
@@ -51,7 +52,7 @@ Show the sorted commits and the proposed version. Wait for the user's approval b
 
 The action branches from `main`, so every fix must be on `main` before step 5. Every PR updates its own docs, so this step usually changes nothing.
 
-For every user-visible change in the release, grep `docs/` for the changed feature or behaviour. A page or screenshot that no longer matches the app gets fixed in a separate PR against `main`. Ask the user to merge that PR before you go on.
+For every user-visible change in the release, grep `docs/` for the changed feature or behaviour. A page or screenshot that no longer matches the app gets fixed in a separate PR against `main`. A user-visible feature without docs gets its docs written in the same PR. Ask the user to merge that PR before you go on.
 
 ## 4. Run what the merged PRs left untested
 
@@ -59,15 +60,32 @@ Every PR is tested end to end before it merges, so this step usually runs nothin
 
 ## 5. Start the action
 
+Check that `main` has not moved since step 1:
+
+```bash
+git fetch origin
+git log --oneline "${REVIEWED}..origin/main"
+```
+
+If that lists commits, such as a docs PR from step 3, sort them as in step 1 and run steps 3 and 4 for them. Then set `REVIEWED=$(git rev-parse origin/main)`.
+
+Dispatch the action and take the run ID from the URL that `gh workflow run` prints:
+
 ```bash
 OUT=$(gh workflow run create-release-pr.yml --ref main -f version=X.Y.Z 2>&1)
 echo "$OUT"
 RUN_ID=$(printf '%s' "$OUT" | grep -oE 'runs/[0-9]+' | head -1 | cut -d/ -f2)
-gh run watch "$RUN_ID" --exit-status
-gh pr list --head release/X.Y.Z --state open --json number,url
 ```
 
-`gh workflow run` prints the URL of the new run. If the output has no run URL, find the run with `gh run list --workflow create-release-pr.yml --event workflow_dispatch --json databaseId,createdAt` and take the first run created after the dispatch. Never watch an older run.
+If `RUN_ID` is empty, find the run with `gh run list --workflow create-release-pr.yml --event workflow_dispatch --json databaseId,createdAt`, and set `RUN_ID` to the first run created after the dispatch. Never watch an older run.
+
+```bash
+gh run watch "$RUN_ID" --exit-status
+gh pr list --head release/X.Y.Z --state open --json number,url
+gh api repos/psjostrom/strimma/commits/release/X.Y.Z --jq '.parents[0].sha'
+```
+
+The last command prints the commit of `main` that the action branched from. If it differs from `REVIEWED`, a PR merged during the dispatch. Sort the new commits and run steps 3 and 4 for them before step 6.
 
 If the run fails, read `gh run view "$RUN_ID" --log-failed` and report the failure to the user.
 
