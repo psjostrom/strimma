@@ -22,6 +22,7 @@ import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.setMain
 import kotlinx.coroutines.withTimeout
+import kotlinx.coroutines.withTimeoutOrNull
 import org.junit.After
 import org.junit.Assert.*
 import org.junit.Before
@@ -94,6 +95,14 @@ class StoryViewModelTest {
 
     private suspend fun awaitLoaded(vm: StoryViewModel) {
         withTimeout(5000) { vm.loading.first { !it } }
+    }
+
+    // canGoBack combines currentMonth with earliestMonth, a Room Flow that emits on
+    // Room's query executor. A load can finish before earliestMonth emits, so a test
+    // waits for canGoBack before it navigates back or asserts on canGoBack.
+    private suspend fun awaitCanGoBack(vm: StoryViewModel, expected: Boolean) {
+        withTimeoutOrNull(5000) { vm.canGoBack.first { it == expected } }
+            ?: fail("canGoBack never became $expected")
     }
 
     @Test
@@ -214,11 +223,8 @@ class StoryViewModelTest {
         val vm = createViewModel(2020, 3) // open March; Feb is older
 
         awaitLoaded(vm)
-        // canGoBack depends on earliestMonth (a Room Flow), which may not have
-        // emitted by the time loading completes. Wait for it to settle.
-        withTimeout(5000) { vm.canGoBack.first { it } }
 
-        assertTrue(vm.canGoBack.value)
+        awaitCanGoBack(vm, true)
     }
 
     @Test
@@ -245,6 +251,7 @@ class StoryViewModelTest {
         val vm = createViewModel(2020, 3)
         awaitLoaded(vm)
         assertEquals(YearMonth.of(2020, 3), vm.currentMonth.value)
+        awaitCanGoBack(vm, true)
 
         vm.goToPreviousMonth()
         awaitLoaded(vm)
@@ -262,6 +269,7 @@ class StoryViewModelTest {
 
         val vm = createViewModel(2020, 3)
         awaitLoaded(vm)
+        awaitCanGoBack(vm, true)
 
         // The second tap cancels the February load while it is still reading the DB.
         vm.goToPreviousMonth()
@@ -319,12 +327,12 @@ class StoryViewModelTest {
 
         val vm = createViewModel(2020, 3)
         awaitLoaded(vm)
-        assertTrue("Pre-navigation: still above earliest", vm.canGoBack.value)
+        awaitCanGoBack(vm, true)
 
         vm.goToPreviousMonth()
         awaitLoaded(vm)
 
-        assertFalse("After navigating to earliest, back-arrow disables", vm.canGoBack.value)
+        awaitCanGoBack(vm, false)
     }
 
     @Test
@@ -349,6 +357,7 @@ class StoryViewModelTest {
 
         val vm = createViewModel(2020, 3)
         awaitLoaded(vm)
+        awaitCanGoBack(vm, true)
         vm.goToNextMonth(); awaitLoaded(vm) // Mar -> Apr
         vm.goToNextMonth(); awaitLoaded(vm) // Apr -> May
         vm.goToPreviousMonth(); awaitLoaded(vm) // May -> Apr
@@ -404,6 +413,7 @@ class StoryViewModelTest {
             handle, db.readingDao(), db.treatmentDao(), settings, MealAnalyzer(), statsReadings(db)
         ))
         awaitLoaded(vm)
+        awaitCanGoBack(vm, true)
 
         vm.goToPreviousMonth()
         awaitLoaded(vm)
