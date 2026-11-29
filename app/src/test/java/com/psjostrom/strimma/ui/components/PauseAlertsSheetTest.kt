@@ -4,6 +4,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
@@ -43,7 +44,7 @@ class PauseAlertsSheetTest {
                 )
             }
         }
-        composeRule.onNode(hasText("Low soon paused", substring = true)).assertExists()
+        composeRule.onNode(hasText("Low soon paused", substring = true)).assertIsDisplayed()
         composeRule.onNode(hasText("Paused ·", substring = true)).assertDoesNotExist()
     }
 

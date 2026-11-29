@@ -493,7 +493,7 @@ class StrimmaService : Service() {
                 snoozeCategory = notifSnoozeCategory.value,
                 snoozeDuration = notifSnoozeDuration.value,
             ),
-            alertsPausedText = computeAlertsPausedText(now),
+            alertsPausedText = computeAlertsPausedText(System.currentTimeMillis()),
         )
 
         return prediction

@@ -138,7 +138,7 @@ class AlertsViewModelTest {
 
         val pause = rig.viewModel.pausesAt().single()
 
-        assertEquals("Low paused, urgent on · 30m", rig.context.getString(pause.pillLabel(), "30m"))
+        assertEquals("Low and Low soon paused · 30m", rig.context.getString(pause.pillLabel(), "30m"))
     }
 
     @Test
