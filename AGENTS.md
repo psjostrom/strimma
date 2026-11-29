@@ -7,7 +7,6 @@ Android CGM companion app. Receives glucose from dozens of CGM apps (CamAPS FX, 
 ```bash
 ./gradlew assembleDebug        # build
 ./gradlew installDebug         # build + install on connected device(s)
-adb connect 192.168.1.10:<port> # wireless debug (port changes on reconnect)
 ```
 
 Run tests with `./gradlew testDebugUnitTest`.
@@ -25,9 +24,9 @@ Integration over isolation. Tests wire real collaborators — mock only at the s
 - **Robolectric for Android services.** NotificationManager, SharedPreferences, Context — use Robolectric's real implementations, not mocks.
 - **Each test is self-contained.** Arrange-act-assert in one function. No shared mutable state via `@Before`. Setup helpers that return what you need are fine.
 
-## Emulator end-to-end
+## End-to-end check
 
-Every behaviour change is checked on an emulator before the PR opens, alerts included. The `emulator-e2e` skill has the recipe.
+Every behaviour change is checked on a real device or an emulator before the PR opens, alerts included. On an emulator, the `emulator-e2e` skill has the recipe.
 
 ## Architecture
 
@@ -42,7 +41,7 @@ LibreLinkUp (Abbott API) → polling → LibreLinkUpFollower (LIBRELINKUP)
                                     ↓
   → StrimmaService → Room DB → NightscoutPusher → Nightscout /api/v1/entries
                    → NotificationHelper (graph bitmap)
-                   → AlertManager (urgent low/low/high/urgent high/stale)
+                   → AlertManager (glucose and stale-data alerts)
                    → BG Broadcast (xDrip-compatible intent, optional)
 ```
 
@@ -62,9 +61,9 @@ Single-module app. Hilt DI. All async via Coroutines/Flow.
 
 ## Nightscout Compliance
 
-Strimma is a Nightscout-compatible client. All HTTP endpoints, URL formats, query parameters, and data shapes MUST follow the Nightscout API spec, so Strimma works with any real Nightscout server, not just Springa. The `nightscout-compliance` agent holds the endpoint, auth and data-shape rules. Run it on any change to Nightscout URLs or payloads.
+Strimma is a Nightscout-compatible client. All HTTP endpoints, URL formats, query parameters, and data shapes MUST follow the Nightscout API spec, so Strimma works with any real Nightscout server. The `nightscout-compliance` agent holds the endpoint, auth and data-shape rules. Run it on any change to Nightscout URLs or payloads.
 
-- **If Springa (or any server) can't handle standard Nightscout URLs, fix the server.** Never weaken Strimma's NS compliance to work around a server bug.
+- **If a server can't handle standard Nightscout URLs, fix the server.** Never weaken Strimma's NS compliance to work around a server bug.
 
 ## Conventions
 
@@ -83,7 +82,6 @@ NEVER treat Strimma as a "single-user app" or use that as justification to cut c
 ## Key Domain Details
 
 - minSdk 33 (Android 13) — oldest version still receiving security updates
-- Target device: Pixel 9 Pro, Android 16 (API 36)
 - Medical data — reliability is non-negotiable
 - `foregroundServiceType="specialUse"` (not connectedDevice — no direct BLE)
 

@@ -2,7 +2,7 @@ package com.psjostrom.strimma.ui.theme
 
 import androidx.compose.ui.graphics.Color
 
-// --- Dark palette (purple-warm, shared foundation with Springa) ---
+// --- Dark palette (purple-warm) ---
 val DarkBg = Color(0xFF111018)
 val DarkSurface = Color(0xFF181520)
 val DarkSurfaceCard = Color(0xFF1E1A2A)

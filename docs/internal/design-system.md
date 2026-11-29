@@ -1,14 +1,12 @@
 # Strimma Design System
 
-Strimma and Springa are sister apps sharing a unified design language. Same foundation,
-different accent: Springa uses hot pink (energy, training), Strimma uses cyan (calm,
-medical precision).
+Strimma uses a purple-warm dark foundation with a cyan accent (calm, medical precision).
 
 ## Color Foundation
 
 ### Dark Theme (Primary)
 
-Purple-warm undertone, shared with Springa.
+Purple-warm undertone.
 
 | Token | Hex | Material 3 Role | Usage |
 |-------|-----|-----------------|-------|
@@ -113,13 +111,13 @@ System font (no custom imports). Hierarchy through size and weight.
 
 ## Shape Scale
 
-Material 3 shapes. Tighter corners than default Material, matching Springa.
+Material 3 shapes. Tighter corners than default Material.
 
 | Token | Radius | Usage |
 |-------|--------|-------|
 | `small` | 8.dp | Pills, small elements |
 | `medium` | 12.dp | Major cards, settings sections, graph container |
-| `large` | 12.dp | Same as medium (Springa uses 12px for all major surfaces) |
+| `large` | 12.dp | Same as medium |
 
 ### Specific Shape Usage
 
@@ -215,17 +213,3 @@ Text(
 - Prediction: dashed, 40% opacity onSurface
 - Tooltip: surfaceVariant @ 95% opacity, 20f corner radius
 - Axis labels: secondary text color, 38f canvas text size
-
-## Relationship to Springa
-
-| Shared | Strimma-Specific |
-|--------|-----------------|
-| Background/surface/border tones (purple-warm) | Cyan brand accent (vs pink) |
-| Text color hierarchy (white/lavender/muted) | Status triad: cyan/amber/coral |
-| Shape scale (8/12dp) | Hero BG value (64sp medical display) |
-| Flat elevation (borders, no shadows) | Prediction pills with tinted backgrounds |
-| Section header pattern (uppercase, tracked) | Graph rendering (Canvas + Compose) |
-| Spacing grid (4dp increments) | Notification graph bitmap |
-
-When updating the design system, check both apps to ensure the shared
-foundation stays aligned.
