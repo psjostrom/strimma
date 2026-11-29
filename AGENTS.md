@@ -25,6 +25,10 @@ Integration over isolation. Tests wire real collaborators — mock only at the s
 - **Robolectric for Android services.** NotificationManager, SharedPreferences, Context — use Robolectric's real implementations, not mocks.
 - **Each test is self-contained.** Arrange-act-assert in one function. No shared mutable state via `@Before`. Setup helpers that return what you need are fine.
 
+## Emulator end-to-end
+
+Every behaviour change is checked on an emulator before the PR opens, alerts included. The `emulator-e2e` skill has the recipe.
+
 ## Architecture
 
 ```
@@ -58,19 +62,15 @@ Single-module app. Hilt DI. All async via Coroutines/Flow.
 
 ## Nightscout Compliance
 
-Strimma is a Nightscout-compatible client. All HTTP endpoints, URL formats, query parameters, and data shapes MUST follow the Nightscout API spec. This is non-negotiable — Strimma must work with any real Nightscout server, not just Springa.
+Strimma is a Nightscout-compatible client. All HTTP endpoints, URL formats, query parameters, and data shapes MUST follow the Nightscout API spec, so Strimma works with any real Nightscout server, not just Springa. The `nightscout-compliance` agent holds the endpoint, auth and data-shape rules. Run it on any change to Nightscout URLs or payloads.
 
-- **GET endpoints use `.json` suffix:** `/api/v1/entries.json`, `/api/v1/treatments.json`. POST endpoints do not use `.json`. This is the Nightscout convention.
-- **Query params use Nightscout's MongoDB-style syntax:** `find[date][$gt]=`, `find[created_at][$gte]=`, `count=`.
-- **Auth via `api-secret` header** with SHA-1 hashed secret.
-- **Data shapes match Nightscout spec:** `sgv`, `date`, `dateString`, `direction`, `type` for entries; `_id`, `eventType`, `created_at`, `insulin`, `carbs`, `absolute`, `duration`, `enteredBy` for treatments.
 - **If Springa (or any server) can't handle standard Nightscout URLs, fix the server.** Never weaken Strimma's NS compliance to work around a server bug.
 
 ## Conventions
 
 - **Colors:** InRange=cyan (#56CCF2), AboveHigh=amber (#FFB800), BelowLow=coral (#FF4D6A). Defined in `ui/theme/Color.kt` (Compose, prefixed `Dark`/`Light`) and `graph/GraphColors.kt` (Canvas int constants, prefixed `CANVAS_`). Keep in sync.
 - **Theme:** Dark/Light/System via `ThemeMode` enum. Graphs follow the active theme.
-- **Direction:** Computed locally via 3-point averaged SGV + EASD/ISPAD thresholds. Never trust CGM app broadcast direction values.
+- **Direction:** Computed locally from the 5-minute delta (2.5-minute averages at each end, scaled by real time between them, so sensor interval doesn't matter) + EASD/ISPAD thresholds. Never trust CGM app broadcast direction values.
 - **Units:** Configurable mmol/L or mg/dL via `GlucoseUnit` enum. Store internally as mg/dL (Room DB), convert at display time. Conversion factor: `18.0182`.
 - **Graph rendering:** Two renderers sharing logic — Compose Canvas (MainScreen) and Android Canvas (GraphRenderer for notifications). Both use `computeYRange()` from `graph/GraphColors.kt`.
 - **Notification graph:** 1-hour window. Main graph: configurable (1-8h, default 4h).
@@ -84,9 +84,7 @@ NEVER treat Strimma as a "single-user app" or use that as justification to cut c
 
 - minSdk 33 (Android 13) — oldest version still receiving security updates
 - Target device: Pixel 9 Pro, Android 16 (API 36)
-- Single user, single sensor (Libre 3)
 - Medical data — reliability is non-negotiable
-- xDrip+ retired — Strimma is the sole data source (validated equivalent coverage and accuracy)
 - `foregroundServiceType="specialUse"` (not connectedDevice — no direct BLE)
 
 ## Documentation Updates (HARD GATE)
@@ -105,19 +103,4 @@ When a merge or push fails, ALWAYS check CI status (`gh pr checks`) and read the
 
 ## Releasing
 
-**Preferred:** Use the automated workflow. Go to Actions → "Create release PR" → Run workflow. Provide version + prerelease checkbox. The workflow bumps `versionName`, categorizes commits, and creates a PR. After merge, the tag is created automatically and CI builds the APK.
-
-**Manual fallback:**
-1. Run `git log $(git tag --sort=-v:refname | grep '^v' | grep -v '\-rc\.' | head -1)..main --oneline` to see ALL changes since the last stable release. Never assume the latest commit is all that changed. Skip RC tags — they are not real releases.
-2. Create branch `release/X.Y.Z` from main.
-3. Bump `versionName` in `app/build.gradle.kts`. Never bump `versionCode` (not on Google Play).
-4. Check docs for staleness against the changes (see Documentation Updates above).
-5. Create PR with two distinct sections in the body:
-   - **Inside a ` ```markdown ` fenced block: release notes only** (end-user audience). CI extracts this block as the GitHub Release body. If no fenced block is found, CI falls back to auto-generated notes from PR titles.
-   - **Outside the fence: testing plan as plain markdown** (developer audience, lives in the PR forever). Checkboxes inside the fence render as code (uninteractive); putting the plan outside makes them clickable for tracking.
-   - For prereleases (`-rc.*` / `-beta.*`) CI auto-prepends `**Test plan & verification:** [#PR](url)` to the extracted release notes — don't add this manually.
-6. Merge PR — tag is created automatically by `tag-release.yml`. CI builds the APK and creates the GitHub Release. Never use `gh release create` manually.
-
-## Spec
-
-Full spec in `docs/internal/spec.md`. Ideas in `docs/internal/ideas.md`. CGM app landscape in `docs/internal/cgm-landscape.md`.
+Release with the `release` skill. Always create releases by pushing a version tag. Never use `gh release create`.

@@ -5,6 +5,10 @@ repo_url: https://github.com/psjostrom/Strimma
 repo_name: psjostrom/Strimma
 edit_uri: edit/main/docs/
 
+# Notes for maintainers live in docs/internal/ and are not part of the published site.
+exclude_docs: |
+  internal/
+
 copyright: Copyright &copy; 2025–2026 Strimma contributors. Licensed under GPLv3.
 
 theme:
