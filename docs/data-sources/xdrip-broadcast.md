@@ -29,7 +29,9 @@ graph LR
     **Settings > Inter-app settings > Broadcast locally**
 
 === "Juggluco"
-    **Settings > Connections > xDrip+ broadcast**
+    **Settings > Connections > xDrip+ broadcast**, then tick Strimma in the list of apps and save.
+
+    Strimma only appears in that list while its Data Source is xDrip Broadcast, so select xDrip Broadcast in Strimma first. If you later switch Strimma to another data source, Juggluco keeps Strimma ticked but readings stop arriving until you switch back.
 
 === "AndroidAPS"
     **Config Builder > General > NSClient > Settings > Broadcast to xDrip+**

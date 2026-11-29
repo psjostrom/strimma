@@ -177,6 +177,10 @@ class StrimmaService : Service() {
                 unregisterXdripReceiver()
                 stopFollower()
                 stopLluFollower()
+                XdripBroadcastReceiver.setManifestReceiverEnabled(
+                    this@StrimmaService,
+                    enabled = source == GlucoseSource.XDRIP_BROADCAST,
+                )
                 when (source) {
                     GlucoseSource.COMPANION -> { }
                     GlucoseSource.XDRIP_BROADCAST -> registerXdripReceiver()
