@@ -26,7 +26,7 @@ Prepare a release for the Strimma Android app. This is a mechanical process -- f
 ### 1. Determine what changed
 
 ```bash
-LAST_TAG=$(git tag --sort=-v:refname | grep '^v' | head -1)
+LAST_TAG=$(git tag --sort=-v:refname | grep '^v' | grep -v '\-rc\.' | head -1)
 echo "Last release: $LAST_TAG"
 git log ${LAST_TAG}..main --oneline
 ```
