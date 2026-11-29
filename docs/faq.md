@@ -76,7 +76,7 @@ No. Strimma works completely offline — it can display glucose from your CGM ap
 
 ### What Nightscout servers does Strimma work with?
 
-Any server that implements the Nightscout API. This includes the standard Nightscout project (cgm-remote-monitor), hosted Nightscout services, and custom implementations like [Springa](https://github.com/psjostrom/springa).
+Any server that implements the Nightscout API. This includes the standard Nightscout project (cgm-remote-monitor), hosted Nightscout services, and custom implementations.
 
 ### Can multiple people push to the same Nightscout?
 

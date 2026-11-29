@@ -1,6 +1,6 @@
 # Contributing to Strimma
 
-Strimma is a medical app — reliability is non-negotiable. Every contribution, no matter how small, is held to that standard.
+Strimma is a medical app, so reliability is non-negotiable. Every contribution, no matter how small, is held to that standard.
 
 ## Quick Start
 
@@ -12,183 +12,60 @@ git config core.hooksPath .githooks
 ./gradlew testDebugUnitTest
 ```
 
-**Requirements:** Java 21 (Zulu recommended), Android SDK 36. No emulator needed for tests — everything runs on JVM via Robolectric.
+**Requirements:** Java 21 (Zulu recommended) and the Android SDK version that `compileSdk` in `app/build.gradle.kts` names. Tests run on the JVM with Robolectric, so they need no emulator.
 
-## Project Structure
+## Project Rules
 
-Single-module app.
+[`AGENTS.md`](AGENTS.md) holds the architecture, the conventions and the testing rules. Coding agents read the same file, so it applies whether or not you use one. `CLAUDE.md` is a symlink to it.
 
-```
-app/src/main/java/com/psjostrom/strimma/
-  data/          Room entities, DAO, settings, direction, units, IOB, stats
-  graph/         Shared graph constants, colors, Y-range, prediction
-  network/       Nightscout HTTP (push, pull, follow), treatment sync
-  notification/  Foreground notification (graph bitmap), alerts
-  receiver/      Data source receivers (notification parser, xDrip broadcast)
-  service/       Foreground service, boot receiver
-  ui/            Compose screens, ViewModel, theme
-  ui/settings/   Settings subsections (alerts, display, data source, etc.)
-  ui/theme/      Colors, theme mode, shapes
-  webserver/     Local Nightscout-compatible HTTP server (Ktor)
-  widget/        Glance home screen widget
-```
+The repo layout outside the app code:
 
 ```
-app/src/test/   Unit + integration tests (JVM, Robolectric)
+app/src/test/   Unit and integration tests (JVM, Robolectric)
 config/detekt/  Static analysis config
+scripts/        Emulator, screenshot and release helpers
 .github/        CI, issue templates, PR template
-docs/           Specs and design docs
+docs/           User documentation, published at strimma.org
 ```
-
-## Stack
-
-| Layer | Library |
-|-------|---------|
-| UI | Jetpack Compose + Material 3 |
-| Database | Room |
-| DI | Hilt |
-| HTTP client | Ktor Client (CIO) |
-| HTTP server | Ktor Server (CIO) |
-| Async | Kotlin Coroutines + Flow |
-| Settings | DataStore + EncryptedSharedPreferences |
-| Widget | Glance |
-| Tests | JUnit 4 + Robolectric + Ktor test host |
-| Static analysis | Detekt + Android Lint |
-
-## Architecture
-
-### Data flow
-
-```
-CGM sensor
-  -> CGM app (notification or broadcast)
-    -> Strimma receiver (GlucoseNotificationListener or XdripBroadcastReceiver)
-      -> StrimmaService (foreground service)
-        -> Room DB (GlucoseReading)
-        -> DirectionComputer (EASD/ISPAD thresholds)
-        -> NotificationHelper (graph bitmap + BG display)
-        -> AlertManager (5 alert types)
-        -> NightscoutPusher (POST /api/v1/entries)
-        -> Widget update
-        -> BG broadcast (optional, xDrip format)
-```
-
-### Key conventions
-
-- **Units:** Internal storage is mg/dL (industry standard, matching Nightscout). `GlucoseUnit` handles display-time conversion to mmol/L when the user selects that preference.
-- **Direction:** Computed locally by `DirectionComputer` using 3-point averaged SGV and EASD/ISPAD thresholds. Never trust direction from upstream apps.
-- **Colors:** Status colors are fixed across themes — InRange=cyan, AboveHigh=amber, BelowLow=coral. Defined in `ui/theme/Color.kt` (Compose) and `graph/GraphColors.kt` (Canvas). Keep them in sync.
-- **Nightscout compliance:** All endpoints, query params, and data shapes must follow the Nightscout API spec. Strimma must work with any real Nightscout server.
 
 ## Adding a Data Source
 
-Data sources are the most natural contribution point. Each source is a receiver class + an enum value.
+Data sources are the most natural contribution point. Each source is a receiver or follower class plus a value in the `GlucoseSource` enum.
 
-### 1. Add the enum value
-
-In `data/GlucoseSource.kt`:
-
-```kotlin
-enum class GlucoseSource(val label: String, val description: String) {
-    COMPANION("Companion Mode", "Parse notifications from CGM apps"),
-    XDRIP_BROADCAST("xDrip Broadcast", "Receive xDrip-compatible BG broadcasts"),
-    NIGHTSCOUT_FOLLOWER("Nightscout Follower", "Follow a remote Nightscout server"),
-    YOUR_SOURCE("Your Source", "Description of what it does")
-}
-```
-
-### 2. Create the receiver
-
-In `receiver/`, create a class that receives data and forwards it to `StrimmaService`:
-
-```kotlin
-class YourReceiver : BroadcastReceiver() {
-    override fun onReceive(context: Context, intent: Intent) {
-        // Extract glucose value, convert to mg/dL
-        // Validate range (18-900 mg/dL)
-        // Forward to StrimmaService via startForegroundService()
-    }
-}
-```
-
-Use `XdripBroadcastReceiver` as a reference — it's the simplest complete example (~50 lines).
-
-### 3. Wire it up in StrimmaService
-
-Register/unregister your receiver based on the active `GlucoseSource` setting.
-
-### 4. Write tests
-
-Every data source needs tests covering: valid data, invalid data, out-of-range values, and edge cases. See `GlucoseParserTest.kt` for the pattern.
+1. Add a value to `GlucoseSource` in `data/GlucoseSource.kt`, with label and description strings.
+2. Create the class that gets the data. A broadcast receiver goes in `receiver/`, and `XdripBroadcastReceiver` is the simplest complete example. A polling follower goes in `network/`, and `LibreLinkUpFollower` is the example. Convert values to mg/dL and validate them with `GlucoseReading.isValidSgv`.
+3. In `StrimmaService`, start and stop the new class where the existing sources start and stop.
+4. Write tests for valid data, invalid data, out-of-range values and edge cases. `GlucoseParserTest.kt` shows the pattern.
+5. Add a page under `docs/data-sources/` and link it in `mkdocs.yml`.
 
 ## Quality Gates
 
 ### Local hooks
 
-The local hooks catch signing issues before commits and reject pushes containing unsigned or unverifiable commits. Set them up once:
+The local hooks catch signing issues before a commit, and they reject a push that contains unsigned or unverifiable commits. Set them up once:
 
 ```bash
 git config core.hooksPath .githooks
 ```
 
-### CI (on every PR)
+### CI
 
-GitHub Actions runs all of these — your PR won't merge if any fail:
-
-| Step | Command |
-|------|---------|
-| Tests | `./gradlew testDebugUnitTest` |
-| Lint | `./gradlew lintDebug` |
-| Detekt | `./gradlew detekt` |
-| Coverage | `./gradlew jacocoTestReport` |
-| Build | `./gradlew assembleDebug` |
-
-### Run them locally before pushing
+`.github/workflows/ci.yml` runs on every PR, and a PR merges only when CI passes. Run the Gradle checks and the build locally before you push:
 
 ```bash
 ./gradlew testDebugUnitTest lintDebug detekt assembleDebug
 ```
 
-## Detekt Rules
-
-Detekt is configured in `config/detekt/detekt.yml`. Key settings:
-
-- Max line length: 140
-- `@Composable` functions are exempt from `LongMethod`, `CyclomaticComplexMethod`, `LongParameterList`, `MagicNumber`, and `FunctionNaming`
-- Wildcard imports allowed for Compose, Ktor, coroutines, and test assertions
-- Magic numbers flagged except in property declarations, companion objects, and enums
-
-Do not disable Detekt rules to make code pass. If a rule flags your code, fix the code.
-
-## Testing
-
-Tests run on JVM via Robolectric — no emulator needed.
-
-```bash
-./gradlew testDebugUnitTest
-```
-
-### What to test
-
-- **Data processing:** Parsing, conversion, computation (unit tests)
-- **Database operations:** DAO queries with in-memory Room (integration tests)
-- **HTTP endpoints:** Ktor test host for web server routes (integration tests)
-- **UI components:** Compose test rules for settings screens (UI tests)
-
-### Test style
-
-- Flat tests, no deep nesting. Each test reads top-to-bottom.
-- Test behavior, not implementation. If a refactor breaks tests, the tests were wrong.
-- Prefer duplication over shared setup that hides what's being tested.
-- Use descriptive test names: `validReading_isInsertedAndQueryable`, not `test1`.
+Do not disable lint or Detekt rules, and do not edit their baselines, to make code pass. If a rule flags your code, fix the code.
 
 ## Pull Request Process
 
-1. Fork the repo and create a feature branch
-2. Make your changes with tests
-3. Run `./gradlew testDebugUnitTest lintDebug detekt assembleDebug` locally
-4. Test on a real device if your change affects UI or notifications
-5. Open a PR against `main`
+1. Fork the repo and create a feature branch.
+2. Make your changes with tests.
+3. Run `./gradlew testDebugUnitTest lintDebug detekt assembleDebug` locally.
+4. Test every behaviour change on a real device or an emulator before you open the PR. On an emulator, `scripts/emulator-bg.sh` feeds fake readings, and the `emulator-e2e` skill in `.claude/skills/` describes the steps.
+5. For every user-visible change, update the pages in `docs/` that describe it. Retake each screenshot that no longer matches the app with `scripts/capture_doc_screenshot.py`. `AGENTS.md` describes this gate in full.
+6. Open a PR against `main` and fill out the template checklist honestly.
 
 ### PR requirements
 
@@ -197,27 +74,18 @@ Tests run on JVM via Robolectric — no emulator needed.
 - **All CI checks pass**
 - **All review conversations resolved**
 
-### PR checklist
-
-The PR template includes a checklist — fill it out honestly:
-
-- [ ] Builds without warnings (`./gradlew assembleDebug`)
-- [ ] Tests pass (`./gradlew testDebugUnitTest`)
-- [ ] Tested on a real device (if applicable)
-- [ ] Commits are signed
-
 ## Filing Issues
 
 Use the issue templates:
 
-- **Bug report** — include device, Android version, Strimma version, data source, and steps to reproduce. Attach debug logs if possible (Settings > Debug Log > Share).
-- **Feature request** — describe the problem it solves and alternatives you've considered.
+- **Bug report.** Include the device, Android version, Strimma version, data source and steps to reproduce. Attach the debug log if you can (Settings > Debug Log > Share).
+- **Feature request.** Describe the problem it solves and the alternatives you've considered.
 
 ## What Makes a Good Contribution
 
-- **Bug fixes with tests.** Found a bug? Write a failing test first, then fix it.
-- **New data sources.** Follow the plugin pattern above. One class, one set of tests.
-- **Test coverage.** There are untested paths — AlertManager edge cases, NightscoutPusher retry logic, TreatmentSyncer polling. Tests for any of these are welcome.
+- **Bug fixes with tests.** Write a failing test first, then fix the bug.
+- **New data sources.** Follow the steps above.
+- **Test coverage.** Tests for untested paths are welcome.
 - **Documentation.** If something confused you during setup, improve this guide.
 
 ## What to Avoid
@@ -225,8 +93,8 @@ Use the issue templates:
 - Drive-by refactors outside the scope of your PR
 - Disabling lint or Detekt rules
 - Changes to Nightscout data formats or endpoints without discussion
-- UI changes without testing on a real device
-- Large PRs that mix multiple concerns — keep PRs focused
+- Behaviour changes without a test on a real device or an emulator
+- Large PRs that mix several concerns
 
 ## License
 

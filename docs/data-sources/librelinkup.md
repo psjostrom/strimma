@@ -111,7 +111,7 @@ Unlike Nightscout Follower mode, LibreLinkUp mode **supports pushing to Nightsco
 
 - Share your Libre 3 data with caregivers via Nightscout
 - Use Nightscout reports and analysis tools
-- Feed data to downstream apps (Springa, watchfaces, etc.)
+- Feed data to downstream apps such as watchfaces
 
 Configure the Nightscout URL and API secret in **Settings > Data Source** below your LibreLinkUp credentials. These same fields are also reused for manual Nightscout pulls, treatment sync, and Nightscout Follower mode.
 

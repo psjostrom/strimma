@@ -158,6 +158,5 @@ Strimma has been tested with:
 
 - Standard Nightscout (cgm-remote-monitor)
 - Custom Nightscout-compatible servers
-- Springa (Nightscout-compatible endpoint)
 
 Any server implementing the Nightscout entries and treatments API should work with Strimma.
