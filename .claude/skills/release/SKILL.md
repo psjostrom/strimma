@@ -102,6 +102,22 @@ For a prerelease (`-rc.*` or `-beta.*`), `release.yml` prepends `**Test plan & v
 
 ## 7. Hand over
 
-Give the user the PR link and the Test plan items that are still open. Say that CI must pass, and that merging the PR tags the release and builds the APK.
+GitHub holds the CI run of the release PR for a maintainer's approval, because a bot opened the PR. Every run of the action starts a new held run. Find the newest held run:
+
+```bash
+CI_RUN=$(gh run list --branch release/X.Y.Z --status action_required --json databaseId --jq '.[0].databaseId')
+echo "$CI_RUN"
+```
+
+If `CI_RUN` is empty, no run is waiting for approval. Set `CI_RUN` to the newest run from `gh run list --branch release/X.Y.Z` and only watch it. Otherwise approve it and wait for it:
+
+```bash
+gh api -X POST "repos/psjostrom/strimma/actions/runs/$CI_RUN/approve"
+gh run watch "$CI_RUN" --exit-status
+```
+
+If CI fails, read `gh run view "$CI_RUN" --log-failed` and report the failure to the user.
+
+Give the user the PR link and the Test plan items that are still open. Say that merging the PR tags the release and builds the APK.
 
 If the release fixes a critical issue, ask the user whether to raise `min_version` in `update.json`. `docs/guide/auto-update.md` describes that file.
