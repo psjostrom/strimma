@@ -98,8 +98,6 @@ The action fills the release notes with sorted commit titles and leaves the Test
 1. **Release notes**, inside a ` ```markdown ` fenced block, for end users. `release.yml` extracts this block as the GitHub Release body. Keep the heading that the action wrote, and replace its entries with entries from the step 1 list. Put each Feature under `### Added`, each Fix under `### Fixed` and each Improvement under `### Changed`. Leave out Internal commits. Each entry says what changed for the user and ends with its PR number. Never put a line that is only ` ``` ` inside the notes, because `release.yml` stops extracting at the first such line.
 2. **Test plan**, outside the fence, so its checkboxes can be ticked. List each check that step 4 ran as `[x]`, with what was driven and what it showed. A check that an emulator cannot run stays `[ ]` and names what blocks it, such as a real third-party CGM app. When step 4 found no PR that needed a run, write one sentence saying that every PR in the release was checked end to end before it merged. Never write that sentence when a check is left `[ ]`.
 
-For a prerelease (`-rc.*` or `-beta.*`), `release.yml` prepends `**Test plan & verification:** [#PR](url)` to the release notes. Do not add that line yourself.
-
 ## 7. Hand over
 
 Give the user the PR link and the Test plan items that are still open. Say that CI must pass, and that merging the PR tags the release and builds the APK.
