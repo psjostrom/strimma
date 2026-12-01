@@ -98,10 +98,29 @@ The action fills the release notes with sorted commit titles and leaves the Test
 1. **Release notes**, inside a ` ```markdown ` fenced block, for end users. `release.yml` extracts this block as the GitHub Release body. Keep the heading that the action wrote, and replace its entries with entries from the step 1 list. Put each Feature under `### Added`, each Fix under `### Fixed` and each Improvement under `### Changed`. Leave out Internal commits. Each entry says what changed for the user and ends with its PR number. Never put a line that is only ` ``` ` inside the notes, because `release.yml` stops extracting at the first such line.
 2. **Test plan**, outside the fence, so its checkboxes can be ticked. List each check that step 4 ran as `[x]`, with what was driven and what it showed. A check that an emulator cannot run stays `[ ]` and names what blocks it, such as a real third-party CGM app. When step 4 found no PR that needed a run, write one sentence saying that every PR in the release was checked end to end before it merged. Never write that sentence when a check is left `[ ]`.
 
-For a prerelease (`-rc.*` or `-beta.*`), `release.yml` prepends `**Test plan & verification:** [#PR](url)` to the release notes. Do not add that line yourself.
-
 ## 7. Hand over
 
-Give the user the PR link and the Test plan items that are still open. Say that CI must pass, and that merging the PR tags the release and builds the APK.
+GitHub holds the CI run of the release PR for a maintainer's approval, because a bot opened the PR. Find the CI run for the PR's head commit, so that an older run for another commit is never approved or watched:
+
+```bash
+HEAD_SHA=$(gh pr view <number> --json headRefOid --jq .headRefOid)
+gh run list --workflow ci.yml --commit "$HEAD_SHA" --json databaseId,status --jq '.[0] // empty'
+```
+
+The run appears a few seconds after the PR is opened or updated. If the list is empty, look again every 10 seconds. If no run appears within 2 minutes, stop and tell the user. Set `CI_RUN` to the run's `databaseId`. If its status is `action_required`, approve it:
+
+```bash
+gh api -X POST "repos/psjostrom/strimma/actions/runs/$CI_RUN/approve"
+```
+
+Then wait for it:
+
+```bash
+gh run watch "$CI_RUN" --exit-status
+```
+
+If CI fails, read `gh run view "$CI_RUN" --log-failed` and report the failure to the user.
+
+Give the user the PR link and the Test plan items that are still open. Say that merging the PR tags the release and builds the APK.
 
 If the release fixes a critical issue, ask the user whether to raise `min_version` in `update.json`. `docs/guide/auto-update.md` describes that file.

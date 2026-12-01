@@ -77,19 +77,11 @@ jobs:
           # commit on main, which maps to exactly one PR. Title-based search is too loose
           # (e.g. "Release v1.2.0" matches "Release v1.2.0-rc.2").
           PR_DATA=$(gh api "repos/${REPO}/commits/${SHA}/pulls" --jq '.[0] // empty')
-          PR_NUMBER=$(echo "$PR_DATA" | jq -r '.number // empty')
           # Strip CR so fence markers match even when the PR body has CRLF
           # (GitHub/API often stores Windows line endings; ^...$ then fails).
           NOTES=$(echo "$PR_DATA" | jq -r '.body // empty' \
           | tr -d '\r' \
           | sed -n '/^```markdown$/,/^```$/{ /^```/d; p; }')
-
-          # For prereleases, prepend a link to the release PR so the testing-plan
-          # checklist (which lives outside the fenced block) is one click away.
-          if [ -n "$NOTES" ] && [ -n "$PR_NUMBER" ] && [ -n "$PRERELEASE_FLAG" ]; then
-            NOTES=$(printf '**Test plan & verification:** [#%s](https://github.com/%s/pull/%s)\n\n---\n\n%s\n' \
-              "$PR_NUMBER" "$REPO" "$PR_NUMBER" "$NOTES")
-          fi
 
           # Always set --title to the tag name. Without it, GitHub leaves name
           # empty and the releases UI synthesizes "tag: PR title" from the
