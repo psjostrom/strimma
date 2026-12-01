@@ -100,17 +100,22 @@ The action fills the release notes with sorted commit titles and leaves the Test
 
 ## 7. Hand over
 
-GitHub holds the CI run of the release PR for a maintainer's approval, because a bot opened the PR. Every run of the action starts a new held run. Find the newest held run:
+GitHub holds the CI run of the release PR for a maintainer's approval, because a bot opened the PR. Find the CI run for the PR's head commit, so that an older run for another commit is never approved or watched:
 
 ```bash
-CI_RUN=$(gh run list --branch release/X.Y.Z --status action_required --json databaseId --jq '.[0].databaseId')
-echo "$CI_RUN"
+HEAD_SHA=$(gh pr view <number> --json headRefOid --jq .headRefOid)
+gh run list --workflow ci.yml --commit "$HEAD_SHA" --json databaseId,status --jq '.[0] // empty'
 ```
 
-If `CI_RUN` is empty, no run is waiting for approval. Set `CI_RUN` to the newest run from `gh run list --branch release/X.Y.Z` and only watch it. Otherwise approve it and wait for it:
+The run appears a few seconds after the PR is opened or updated. If the list is empty, look again every 10 seconds. If no run appears within 2 minutes, stop and tell the user. Set `CI_RUN` to the run's `databaseId`. If its status is `action_required`, approve it:
 
 ```bash
 gh api -X POST "repos/psjostrom/strimma/actions/runs/$CI_RUN/approve"
+```
+
+Then wait for it:
+
+```bash
 gh run watch "$CI_RUN" --exit-status
 ```
 
