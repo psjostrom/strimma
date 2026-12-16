@@ -50,7 +50,6 @@ object SensorIntervals {
         "com.dexcom.g7" to FIVE_MIN_MS,
         "com.dexcom.dexcomone" to FIVE_MIN_MS,
         "com.dexcom.d1plus" to FIVE_MIN_MS,
-        "com.dexcom.stelo" to FIVE_MIN_MS,
 
         // FreeStyle Libre — 1-min cadence (Libre 3 native; Libre 2 in continuous mode)
         "com.freestylelibre3.app" to ONE_MIN_MS,

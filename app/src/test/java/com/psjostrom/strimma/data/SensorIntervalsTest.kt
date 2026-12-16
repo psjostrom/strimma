@@ -18,10 +18,9 @@ class SensorIntervalsTest {
     }
 
     @Test
-    fun `dexcom g6 g7 stelo report 5-min sample period`() {
+    fun `dexcom g6 g7 report 5-min sample period`() {
         assertEquals(fiveMin, SensorIntervals.samplePeriodMs("com.dexcom.g6"))
         assertEquals(fiveMin, SensorIntervals.samplePeriodMs("com.dexcom.g7"))
-        assertEquals(fiveMin, SensorIntervals.samplePeriodMs("com.dexcom.stelo"))
     }
 
     @Test
