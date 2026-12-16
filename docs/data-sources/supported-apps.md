@@ -10,7 +10,6 @@ Strimma can read glucose from the following apps in **Companion mode**.
 - Dexcom G7
 - Dexcom ONE
 - Dexcom D1+
-- Dexcom Stelo
 
 ## Abbott / Libre
 
@@ -79,7 +78,7 @@ If your CGM app isn't supported in Companion mode, you may be able to use [xDrip
 ??? info "Package names (for developers)"
     If you're a developer and need the exact Android package names Strimma monitors:
 
-    **Dexcom:** `com.dexcom.g6`, `com.dexcom.g7`, `com.dexcom.dexcomone`, `com.dexcom.d1plus`, `com.dexcom.stelo`, plus 11 regional G6 variants
+    **Dexcom:** `com.dexcom.g6`, `com.dexcom.g7`, `com.dexcom.dexcomone`, `com.dexcom.d1plus`, plus 11 regional G6 variants
 
     **Abbott:** `com.freestylelibre.app`, `com.freestylelibre.app.de` (Libre 3 packages are monitored but don't contain BG values — use [LibreLinkUp](librelinkup.md) instead)
 

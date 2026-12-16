@@ -55,7 +55,6 @@ class GlucoseNotificationListener : NotificationListenerService() {
             "com.dexcom.g7",
             "com.dexcom.dexcomone",
             "com.dexcom.d1plus",
-            "com.dexcom.stelo",
             // Libre
             "com.freestylelibre3.app",
             "com.freestylelibre3.app.de",
@@ -101,7 +100,6 @@ class GlucoseNotificationListener : NotificationListenerService() {
         private val ONGOING_NOT_REQUIRED = setOf(
             "com.dexcom.dexcomone",
             "com.dexcom.d1plus",
-            "com.dexcom.stelo",
             "com.medtronic.diabetes.guardian",
             "com.medtronic.diabetes.guardianconnect",
             "com.medtronic.diabetes.guardianconnect.us",
